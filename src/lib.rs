@@ -99,6 +99,9 @@
 
 #![warn(missing_docs)]
 #![deny(clippy::all)]
+// fitsio-pure's fitsio-compatible API reads through `&FitsFile` where the
+// fitsio crate takes `&mut FitsFile`; the code passes `&mut` for both.
+#![cfg_attr(feature = "fitsio-pure", allow(clippy::unnecessary_mut_passed))]
 // //////// //
 // pedantic //
 // //////// //
@@ -186,9 +189,15 @@ pub use flags::{flag_to_weight_array, get_weight_factor, write_flags, FlagContex
 pub use io::{write_ms, write_uvfits};
 pub mod passband_gains;
 pub use marlu;
+// With the "fitsio-pure" feature, `fitsio` is fitsio-pure's fitsio-compatible
+// API, and `fitsio_pure` is exported instead of `fitsio_sys`.
+#[cfg(feature = "fitsio-pure")]
+pub use marlu::mwalib::fitsio_pure;
+#[cfg(not(feature = "fitsio-pure"))]
+pub use marlu::mwalib::fitsio_sys;
 pub use marlu::{
     mwalib,
-    mwalib::{fitsio, fitsio_sys, CorrelatorContext},
+    mwalib::{fitsio, CorrelatorContext},
     ndarray,
     ndarray::{parallel::prelude::*, Array3, Axis},
     selection::VisSelection,
