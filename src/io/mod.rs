@@ -673,7 +673,7 @@ mod tests {
 #[cfg(test)]
 mod tile_position_tests {
     use approx::assert_abs_diff_eq;
-    use marlu::{fitsio::FitsFile, fitsio_sys, ENH};
+    use marlu::{fitsio::FitsFile, ENH};
     use tempfile::tempdir;
 
     use super::write_uvfits;
@@ -711,41 +711,14 @@ mod tile_position_tests {
         let mut fptr = FitsFile::open(&uvfits_out).unwrap();
         let ant_hdu = fptr.hdu("AIPS AN").unwrap();
         let names: Vec<String> = ant_hdu.read_col(&mut fptr, "ANNAME").unwrap();
-        let mut stabxyz_col = 0;
-        let mut status = 0;
-        let col_name = std::ffi::CString::new("STABXYZ").unwrap();
-        // ffgcno = fits_get_colnum
-        unsafe {
-            fitsio_sys::ffgcno(
-                fptr.as_raw(),
-                0,
-                col_name.as_ptr() as *mut _,
-                &mut stabxyz_col,
-                &mut status,
-            );
-        }
-        assert_eq!(status, 0);
+        // STABXYZ is a vector column, so this is 3 values per row.
+        let stabxyz: Vec<f64> = ant_hdu.read_col(&mut fptr, "STABXYZ").unwrap();
         let antennas = &corr_ctx.metafits_context.antennas;
         assert_eq!(names.len(), antennas.len());
+        assert_eq!(stabxyz.len(), 3 * antennas.len());
         for (row, antenna) in antennas.iter().enumerate() {
             assert_eq!(names[row].trim(), antenna.tile_name);
-            let mut xyz = [0.0f64; 3];
-            let mut status = 0;
-            // ffgcvd = fits_read_col_dbl
-            unsafe {
-                fitsio_sys::ffgcvd(
-                    fptr.as_raw(),
-                    stabxyz_col,
-                    row as i64 + 1,
-                    1,
-                    3,
-                    0.0,
-                    xyz.as_mut_ptr(),
-                    std::ptr::null_mut(),
-                    &mut status,
-                );
-            }
-            assert_eq!(status, 0);
+            let xyz = &stabxyz[3 * row..3 * row + 3];
             let expected = ENH::from_mwalib_antenna(antenna).to_xyz_mwa();
             assert_abs_diff_eq!(xyz[0], expected.x, epsilon = 1e-6);
             assert_abs_diff_eq!(xyz[1], expected.y, epsilon = 1e-6);
